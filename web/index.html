@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="km">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Krama Khmer ASR — Speech-to-Text, 100% in your browser</title>
+<style>
+  :root {
+    --bg: #0b0f14; --panel: #141a22; --panel2: #1b232d; --line: #263241;
+    --ink: #e8eef5; --dim: #8fa3b8; --acc: #4da3ff; --ok: #37d39b; --bad: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.6 ui-sans-serif, system-ui, "Segoe UI", Roboto, "Noto Sans Khmer", sans-serif;
+  }
+  header {
+    display: flex; align-items: center; gap: 12px; padding: 14px 20px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--line); position: sticky; top: 0;
+    background: rgba(11,15,20,.92); backdrop-filter: blur(8px); z-index: 5;
+  }
+  h1 { font-size: 17px; margin: 0; font-weight: 600; letter-spacing: .2px; }
+  h1 span { opacity: .6; font-weight: 400; font-size: 13px; }
+  .pill { font-size: 11px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); margin-left: auto; }
+  .pill.on { color: var(--ok); border-color: #1e4d3d; }
+  main { max-width: 760px; margin: 0 auto; padding: 20px 20px 60px; }
+  .lead { color: var(--dim); font-size: 14px; margin: 16px 0 4px; }
+  .lead b { color: var(--ink); }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    padding: 16px; margin-top: 16px;
+  }
+  .loadrow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  button { font: inherit; cursor: pointer; }
+  .primary {
+    background: #1d3450; border: 1px solid #2c4a72; color: var(--ink);
+    padding: 9px 16px; border-radius: 10px; font-weight: 600;
+  }
+  .primary:hover { border-color: var(--acc); }
+  .primary:disabled { opacity: .55; cursor: default; }
+  .card.done { border-color: #1e4d3d; }
+  .meter {
+    height: 8px; background: var(--panel2); border-radius: 99px; overflow: hidden;
+    margin-top: 12px; flex: 1 1 240px;
+  }
+  .meter > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #2c4a72, var(--acc)); transition: width .15s; }
+  .bartext { font-size: 12px; color: var(--dim); margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .rec { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .mic {
+    width: 64px; height: 64px; border-radius: 50%; border: 1px solid var(--line);
+    background: var(--panel2); color: var(--ink); font-size: 24px;
+    display: grid; place-items: center; transition: .15s; flex-shrink: 0;
+  }
+  .mic:hover { border-color: var(--acc); }
+  .mic:disabled { opacity: .4; }
+  .mic.recording {
+    background: #3a1116; border-color: var(--bad); color: var(--bad);
+    box-shadow: 0 0 0 6px rgba(255,107,107,.12);
+  }
+  .meta { flex: 1; min-width: 220px; }
+  .state { font-size: 13px; color: var(--dim); min-height: 20px; }
+  .lvl { height: 6px; background: var(--panel2); border-radius: 99px; overflow: hidden; margin-top: 8px; }
+  .lvl > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--ok), #ffb454); transition: width .06s; }
+  .timer { font-variant-numeric: tabular-nums; color: var(--dim); font-size: 13px; min-width: 48px; text-align: right; }
+  .upload-btn {
+    font-size: 12px; padding: 7px 12px; border-radius: 9px; border: 1px dashed var(--line);
+    color: var(--dim); cursor: pointer; background: var(--panel2);
+  }
+  .upload-btn:hover { border-color: var(--acc); color: var(--ink); }
+  .drop-overlay {
+    display: none; position: fixed; inset: 0; z-index: 50;
+    background: rgba(11,15,20,.82); backdrop-filter: blur(5px);
+  }
+  .drop-overlay.on { display: grid; place-items: center; }
+  .drop-box {
+    text-align: center; font-size: 20px; padding: 34px 46px;
+    border: 2px dashed var(--acc); border-radius: 18px; color: var(--ink);
+    background: var(--panel);
+  }
+  .drop-box span { display: block; font-size: 15px; color: var(--dim); margin-top: 8px; }
+  .player { display: none; align-items: center; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
+  .player.on { display: flex; }
+  .player audio { flex: 1; height: 36px; min-width: 200px; }
+  .mini {
+    font-size: 11px; padding: 5px 10px; border-radius: 7px;
+    border: 1px solid var(--line); background: var(--panel2); color: var(--dim);
+  }
+  .mini:hover { color: var(--ink); border-color: var(--acc); }
+  .txt {
+    font-size: 21px; line-height: 1.9; min-height: 66px; white-space: pre-wrap;
+    word-break: break-word; margin-top: 6px;
+  }
+  .txt:empty::before { content: "…"; opacity: .3; }
+  .stat { font-size: 12px; color: var(--dim); margin-top: 8px; font-variant-numeric: tabular-nums; min-height: 16px; }
+  .outrow { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
+  .notes { margin-top: 26px; color: var(--dim); font-size: 13px; }
+  .notes h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: var(--dim); font-weight: 600; }
+  .notes ul { padding-left: 18px; margin: 6px 0; }
+  .notes li { margin: 3px 0; }
+  .notes a { color: var(--acc); text-decoration: none; }
+  .notes a:hover { text-decoration: underline; }
+  footer { margin-top: 28px; color: var(--dim); font-size: 12px; }
+  @media(max-width: 620px) { .txt { font-size: 18px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎙️ Krama Khmer ASR <span>· Speech-to-Text — 100% in your browser</span></h1>
+  <span class="pill" id="p-model">model: not loaded</span>
+</header>
+
+<main>
+  <div class="drop-overlay" id="dropOverlay">
+    <div class="drop-box">Drop audio to transcribe — លែងឯកសារសំឡេងទីនេះ<span>WAV / MP3 / FLAC / OGG</span></div>
+  </div>
+
+  <p class="lead">
+    <b>ភាសាខ្មែរ Speech-to-Text</b> — open-source (Apache 2.0), fine-tuned from
+    <b>Google EmbeddingGemma-2</b> on ~1,568 hours of Khmer audio. This demo runs the full
+    INT8 model <b>inside your browser</b> with onnxruntime-web — no server, and
+    <b>your audio never leaves your device</b>.
+  </p>
+
+  <div class="card" id="loadbox">
+    <div class="loadrow">
+      <button class="primary" id="load">Load model (~350&nbsp;MB)</button>
+      <div class="meter"><i id="bar-fill"></i></div>
+    </div>
+    <div class="bartext" id="bar-text">One-time download, then cached in your browser (instant on return visits).</div>
+  </div>
+
+  <div class="card rec">
+    <button class="mic" id="mic" title="Click or press Space to record">●</button>
+    <div class="meta">
+      <div class="state" id="state">Load the model first, then speak Khmer.</div>
+      <div class="lvl"><i id="meter"></i></div>
+    </div>
+    <div class="timer" id="timer"></div>
+    <label class="upload-btn">
+      Upload WAV/MP3/FLAC
+      <input type="file" id="fileInput" accept="audio/*" hidden />
+    </label>
+  </div>
+
+  <div class="player card" id="player">
+    <audio id="audio" controls preload="auto"></audio>
+    <button class="mini" id="rerun">Re-run</button>
+  </div>
+
+  <div class="card">
+    <div class="txt" id="text"></div>
+    <div class="stat" id="stat"></div>
+    <div class="outrow">
+      <button class="mini" id="copy">Copy</button>
+    </div>
+  </div>
+
+  <div class="notes">
+    <h2>Known limitations (honest ones)</h2>
+    <ul>
+      <li>Output is space-free Khmer script — no automatic word segmentation or punctuation yet.</li>
+      <li>Heavy background noise or heavy Khmer–English code-switching can still trip it up.</li>
+      <li>Greedy CTC decoding in this demo (3.55% macro CER on the clean 975-clip benchmark; Beam-5 is in the Python/ONNX releases).</li>
+      <li>First transcription after page load is a bit slower (WASM warm-up). Long audio is auto-chunked at 25&nbsp;s.</li>
+      <li>Desktop Chrome/Edge recommended; on mobile, give the one-time 350&nbsp;MB download a Wi-Fi connection.</li>
+    </ul>
+    <h2>Links</h2>
+    <ul>
+      <li>ONNX INT8 package (zero-PyTorch): <a href="https://huggingface.co/Nukthean/krama-asr-khmer-onnx">Nukthean/krama-asr-khmer-onnx</a></li>
+      <li>PyTorch weights: <a href="https://huggingface.co/Nukthean/krama-asr-khmer">Nukthean/krama-asr-khmer</a></li>
+    </ul>
+    <p>Did it mishear you? Post in the <b>Community</b> tab: what you said vs. what it wrote (plus your region/accent if you like). Real mistakes from real speakers are the best training data for v3. បើវាអានមិនត្រូវ សូម comment ប្រាប់អ្វីដែលអ្នកនិយាយ និងអ្វីដែលវាសរសេរ — យើងយកទៅបណ្តុះបណ្តាល v3។</p>
+  </div>
+
+  <footer>
+    Benchmark (normalized Khmer CER): 2.69% unseen iAny speakers · 3.20% DDD test · 6.32% FLEURS test (Beam-5, Python release).
+  </footer>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

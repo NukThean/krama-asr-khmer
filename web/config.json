@@ -1,0 +1,45 @@
+{
+  "model_type": "krama_khmer_asr_onnx",
+  "model_revision": "v2-cycle2-swa",
+  "base_model": "Nukthean/krama-asr-khmer",
+  "upstream_backbone": "google/embeddinggemma-2",
+  "upstream_revision": "914f7f89142e33e77833254d9c9b90c3cef7303b",
+  "checkpoint_step": 10000,
+  "checkpoint_stage": "stage3",
+  "checkpoint_best_cer": 0.03857633945611034,
+  "vocab_size": 3072,
+  "d_model": 512,
+  "max_dec_len": 512,
+  "special_tokens": {
+    "blank_id": 0,
+    "unk_id": 1,
+    "bos_id": 2,
+    "eos_id": 3,
+    "pad_id": 4,
+    "first_cluster_id": 5
+  },
+  "logmel": {
+    "frame_length": 320,
+    "hop_length": 160,
+    "fft_length": 512,
+    "mel_floor": 0.001,
+    "n_mels": 128,
+    "sampling_rate": 16000
+  },
+  "quantization": {
+    "method": "onnxruntime.quantization.quantize_dynamic",
+    "weight_type": "QUInt8",
+    "op_types_to_quantize": [
+      "MatMul",
+      "Gemm"
+    ],
+    "mat_mul_const_b_only": true
+  },
+  "files": {
+    "encoder": "encoder.int8.onnx",
+    "decoder": "decoder.int8.onnx",
+    "logmel_params": "logmel_params.npz",
+    "vocab": "vocab.json",
+    "inference": "krama_onnx.py"
+  }
+}

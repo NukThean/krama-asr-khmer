@@ -1,0 +1,5 @@
+onnxruntime
+numpy
+soundfile
+soxr
+huggingface_hub

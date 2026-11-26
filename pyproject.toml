@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "krama-asr-khmer"
+version = "2.0.0"
+description = "Krama Khmer ASR — open-source offline Khmer speech-to-text (ONNX INT8, PyTorch, and browser WASM)"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11"
+authors = [{ name = "Nukthean" }]
+keywords = ["khmer", "cambodian", "asr", "speech-to-text", "onnx", "onnxruntime", "pytorch", "offline-asr"]
+dependencies = [
+    "onnxruntime",
+    "numpy",
+    "soundfile",
+    "soxr",
+    "huggingface_hub",
+]
+
+[project.optional-dependencies]
+pytorch = [
+    "torch>=2.6",
+    "transformers>=5.22",
+    "safetensors>=0.8.0",
+]
+
+[project.scripts]
+krama-asr = "krama_onnx:main"
+
+[project.urls]
+Homepage = "https://huggingface.co/Nukthean/krama-asr-khmer"
+"ONNX Weights" = "https://huggingface.co/Nukthean/krama-asr-khmer-onnx"
+"Live Browser Demo" = "https://huggingface.co/spaces/Nukthean/krama-asr-khmer-demo"
+Dataset = "https://huggingface.co/datasets/Nukthean/krama-asr-khmer-corpus"
+
+[tool.setuptools]
+py-modules = ["krama_onnx", "krama_asr"]
