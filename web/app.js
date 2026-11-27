@@ -17,7 +17,7 @@ const micBtn = $("mic"), stateEl = $("state"), meterEl = $("meter"),
       textEl = $("text"), statEl = $("stat"), copyBtn = $("copy"),
       rerunBtn = $("rerun");
 
-let worker = null, modelReady = false, downloading = false;
+let worker = null, modelReady = false, downloading = false, modelCached = false;
 let lastWav16k = null, lastBlob = null, lastName = "take.wav";
 
 /* ---------- model download (streamed, cached via Cache API) ---------- */
@@ -36,21 +36,18 @@ async function fetchModelBuffer() {
       const cache = await caches.open(CACHE_NAME);
       const hit = await cache.match(MODEL_URL);
       if (hit) {
+        modelCached = true;
         barTxt.textContent = "Loading cached model…";
         $("bar-fill").style.width = "100%";
-        return await hit.arrayBuffer();
+        const buf = await hit.arrayBuffer();
+        barTxt.textContent = "Building session…";
+        return buf;
       }
     } catch (_) { /* fall through to network */ }
   }
 
   const resp = await fetch(MODEL_URL);
   if (!resp.ok) throw new Error(`Download failed: HTTP ${resp.status}`);
-
-  // Cache a clone so future visits load instantly.
-  if ("caches" in self) {
-    try { caches.open(CACHE_NAME).then((c) => c.put(MODEL_URL, resp.clone())); }
-    catch (_) { /* cache is best-effort */ }
-  }
 
   const total = Number(resp.headers.get("Content-Length")) || 0;
   const reader = resp.body.getReader();
@@ -75,11 +72,27 @@ async function fetchModelBuffer() {
     }
   }
   $("bar-fill").style.width = "100%";
-  barTxt.textContent = "Building session…";
 
   const out = new Uint8Array(received);
   let off = 0;
   for (const c of chunks) { out.set(c, off); off += c.length; }
+
+  // Store the assembled buffer in Cache API before transferring it to the worker.
+  if ("caches" in self) {
+    barTxt.textContent = "Caching model in browser…";
+    try {
+      const cache = await caches.open(CACHE_NAME);
+      await cache.put(
+        MODEL_URL,
+        new Response(out, { headers: { "Content-Type": "application/octet-stream" } })
+      );
+      modelCached = true;
+    } catch (e) {
+      console.warn("Cache API write skipped:", e);
+    }
+  }
+
+  barTxt.textContent = "Building session…";
   return out.buffer;
 }
 
@@ -117,7 +130,9 @@ function onWorkerMessage(ev) {
     downloading = false;
     loadBoxEl.classList.add("done");
     loadBtn.textContent = "Model loaded ✓ (runs offline after first visit)";
-    barTxt.textContent = "Ready — cached in your browser (runs 100% locally).";
+    barTxt.textContent = modelCached
+      ? "Ready — cached in your browser (runs 100% locally)."
+      : "Ready — running locally in your browser (cache unavailable in this window).";
     pillEl.textContent = "model: ready (in-browser)";
     pillEl.className = "pill on";
     stateEl.textContent = "Model ready. Click the mic and speak Khmer — or upload a file.";
