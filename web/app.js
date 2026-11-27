@@ -95,11 +95,15 @@ async function loadModel() {
     worker.onmessage = onWorkerMessage;
     worker.onerror = (e) => {
       stateEl.textContent = "Worker error: " + (e.message || "unknown");
+      barTxt.textContent = "Failed to initialize session.";
+      loadBtn.disabled = false;
+      loadBtn.textContent = "Load model";
       downloading = false;
     };
     worker.postMessage({ type: "init", modelBuffer: buf }, [buf]);
   } catch (err) {
     stateEl.textContent = "Could not load model: " + (err.message || err);
+    barTxt.textContent = "Model load failed.";
     loadBtn.disabled = false;
     loadBtn.textContent = "Load model";
     downloading = false;
@@ -113,6 +117,7 @@ function onWorkerMessage(ev) {
     downloading = false;
     loadBoxEl.classList.add("done");
     loadBtn.textContent = "Model loaded ✓ (runs offline after first visit)";
+    barTxt.textContent = "Ready — cached in your browser (runs 100% locally).";
     pillEl.textContent = "model: ready (in-browser)";
     pillEl.className = "pill on";
     stateEl.textContent = "Model ready. Click the mic and speak Khmer — or upload a file.";
@@ -125,6 +130,12 @@ function onWorkerMessage(ev) {
     micBtn.disabled = false;
   } else if (m.type === "error") {
     stateEl.textContent = "Inference error: " + m.message;
+    if (!modelReady) {
+      barTxt.textContent = "Failed to initialize session.";
+      loadBtn.disabled = false;
+      loadBtn.textContent = "Load model";
+      downloading = false;
+    }
     micBtn.disabled = false;
   }
 }
