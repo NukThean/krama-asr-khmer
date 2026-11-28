@@ -3,6 +3,7 @@ __pycache__/
 *.egg-info/
 build/
 dist/
+node_modules/
 .venv/
 venv/
 .DS_Store
@@ -11,5 +12,6 @@ Thumbs.db
 *.onnx
 *.pt
 *.wav
+!website/public/samples/*.wav
 *.flac
 *.mp3

@@ -1,0 +1,79 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: 'Inter', 'Kantumruy Pro', 'Noto Sans Khmer', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Kantumruy Pro', 'Noto Sans Khmer', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  :root {
+    --color-paper: #faf9f6;
+    --color-ink: #0f172a;
+    --color-indigo-brand: #312e81;
+    --color-crimson-brand: #b91c1c;
+    --color-studio: #0b1020;
+    --color-studio-card: #131a2e;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  html.dark {
+    background-color: #070b14;
+    color: #f1f5f9;
+  }
+
+  html[lang='km'] body {
+    font-family: 'Kantumruy Pro', 'Noto Sans Khmer', 'Inter', system-ui, sans-serif;
+    line-height: 1.75;
+  }
+
+  code,
+  pre {
+    font-family: var(--font-mono);
+  }
+}
+
+@layer components {
+  .font-khmer {
+    font-family: 'Kantumruy Pro', 'Noto Sans Khmer', sans-serif;
+    line-height: 1.82;
+  }
+}
+
+html[lang='km'] .tracking-wider,
+html[lang='km'] .tracking-tight {
+  letter-spacing: 0;
+}
+
+.krama-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(49, 46, 129, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(185, 28, 28, 0.035) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+html.dark .krama-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(99, 102, 241, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(220, 38, 38, 0.05) 1px, transparent 1px);
+}
+
+.krama-stripe {
+  background: repeating-linear-gradient(
+    90deg,
+    #312e81 0px,
+    #312e81 12px,
+    #faf9f6 12px,
+    #faf9f6 16px,
+    #b91c1c 16px,
+    #b91c1c 28px,
+    #faf9f6 28px,
+    #faf9f6 32px
+  );
+}

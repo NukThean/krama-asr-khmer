@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Krama Khmer ASR — Open-Source Speech-to-Text</title>
+    <link rel="icon" type="image/svg+xml" href="./krama-logo.svg" />
+    <meta
+      name="description"
+      content="Krama Khmer ASR is an open-source 345M Khmer speech-to-text model trained across 1,568 hours and 8 domains. Try it live in your browser with zero server uploads."
+    />
+    <script>
+      try {
+        const saved = localStorage.getItem('krama-theme');
+        const dark =
+          saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        if (dark) document.documentElement.classList.add('dark');
+      } catch {}
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Kantumruy+Pro:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
