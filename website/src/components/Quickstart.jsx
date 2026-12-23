@@ -29,7 +29,7 @@ export default function Quickstart() {
   return (
     <section id="quickstart" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
       <div className="max-w-2xl">
-        <span className="font-mono text-xs font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">
+        <span className="font-mono text-xs font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-400">
           {t('quickstart.eyebrow')}
         </span>
         <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
@@ -40,10 +40,10 @@ export default function Quickstart() {
         </p>
       </div>
 
-      <div className="mt-8 overflow-hidden rounded-2xl border border-slate-800 bg-[#0B1020] shadow-xl dark:border-slate-700">
+      <div className="mt-8 overflow-hidden rounded-2xl border border-slate-800 bg-[#0B1114] shadow-xl dark:border-slate-700">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-4 py-3 sm:px-6">
           <div className="flex flex-wrap items-center gap-1.5" role="tablist">
-            <Terminal className="mr-2 hidden h-4 w-4 text-indigo-400 sm:block" />
+            <Terminal className="mr-2 hidden h-4 w-4 text-teal-400 sm:block" />
             {tabs.map((item) => (
               <button
                 key={item.id}
@@ -53,7 +53,7 @@ export default function Quickstart() {
                 onClick={() => setTab(item.id)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                   tab === item.id
-                    ? 'bg-indigo-600 text-white'
+                    ? 'bg-teal-600 text-white'
                     : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
                 }`}
               >

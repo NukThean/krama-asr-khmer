@@ -1,11 +1,14 @@
-"""krama-asr-khmer (343.4M unique params / 345.0M untied in safetensors) Standalone Inference Module.
+"""krama-asr-khmer (Krama ASR v3, 345M params) Standalone Inference Module.
 
-Provides single-line model loading and Khmer audio transcription using standard
-PyTorch, Transformers, SafeTensors, SoundFile, Soxr, and Hugging Face Hub.
+Single-file PyTorch loader and Khmer speech-to-text transcriber supporting:
+- ``mode="joint"``  (default): Watanabe step-by-step joint CTC + 3L decoder beam search (best accuracy)
+- ``mode="beam5"``: CTC prefix beam-5 + 3L decoder rescoring (fast)
+- ``mode="greedy"``: Greedy CTC decoding (fastest)
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
 from pathlib import Path
@@ -27,16 +30,36 @@ from transformers.models.gemma4.modeling_gemma4 import (
 )
 
 SAMPLE_RATE = 16000
-BLANK_ID = 0
-UNK_ID = 1
-BOS_ID = 2
-EOS_ID = 3
-PAD_ID = 4
+_NEG_INF = -1e30
+
+
+def _resolve_special_tokens(cfg: dict) -> dict:
+    """Resolve special token IDs from config.json (supports both v3 4096 and v2 3072)."""
+    st = cfg.get("special_tokens")
+    if isinstance(st, dict):
+        blank_id = int(st.get("blank_id", 0))
+        bos_id = int(st.get("bos_id", 1))
+        eos_id = int(st.get("eos_id", 1))
+        unk_id = int(st.get("unk_id", 2))
+        pad_id = int(st.get("pad_id", int(cfg.get("vocab_size", 4096)) - 1))
+        sids = frozenset(int(i) for i in st.get("special_ids", [blank_id, bos_id, eos_id, unk_id, pad_id]))
+    elif int(cfg.get("vocab_size", 4096)) == 4096:
+        blank_id, bos_id, eos_id, unk_id, pad_id = 0, 1, 1, 2, 4095
+        sids = frozenset({0, 1, 2, 4095})
+    else:
+        blank_id, unk_id, bos_id, eos_id, pad_id = 0, 1, 2, 3, 4
+        sids = frozenset({0, 1, 2, 3, 4})
+    return {
+        "blank_id": blank_id,
+        "bos_id": bos_id,
+        "eos_id": eos_id,
+        "unk_id": unk_id,
+        "pad_id": pad_id,
+        "special_ids": sids,
+    }
 
 
 class RMSNorm(nn.Module):
-    """Root Mean Square Layer Normalization."""
-
     def __init__(self, d_model: int, eps: float = 1e-6):
         super().__init__()
         self.weight = nn.Parameter(torch.ones(d_model))
@@ -49,8 +72,6 @@ class RMSNorm(nn.Module):
 
 
 class LogMel(nn.Module):
-    """Log-mel spectrogram feature extractor matching EmbeddingGemma-2."""
-
     def __init__(
         self,
         frame_length: int = 320,
@@ -85,8 +106,6 @@ class LogMel(nn.Module):
 
 
 class RotaryEmbedding1D(nn.Module):
-    """1D Rotary Position Embedding for bidirectional sequence modeling."""
-
     def __init__(self, head_dim: int, base: float = 10000.0):
         super().__init__()
         self.head_dim = head_dim
@@ -110,8 +129,6 @@ def _apply_rope(q: torch.Tensor, k: torch.Tensor, cos: torch.Tensor, sin: torch.
 
 
 class RoPEReaderLayer(nn.Module):
-    """Pre-RMSNorm bidirectional self-attention layer with RoPE and GELU FFN."""
-
     def __init__(self, d_model: int = 512, n_heads: int = 8, d_ff: int = 2048, dropout: float = 0.0):
         super().__init__()
         self.d_model = d_model
@@ -158,9 +175,7 @@ class RoPEReaderLayer(nn.Module):
 
 
 class BottleneckSwiGLUHead(nn.Module):
-    """Shared bottleneck SwiGLU CTC classifier: 512 -> 1024 -> 512 -> RMSNorm -> 3072."""
-
-    def __init__(self, d_model: int = 512, d_hidden: int = 1024, vocab_size: int = 3072):
+    def __init__(self, d_model: int = 512, d_hidden: int = 1024, vocab_size: int = 4096):
         super().__init__()
         self.gate_proj = nn.Linear(d_model, d_hidden, bias=False)
         self.up_proj = nn.Linear(d_model, d_hidden, bias=False)
@@ -177,8 +192,6 @@ class BottleneckSwiGLUHead(nn.Module):
 
 
 class BidirectionalRoPEReader(nn.Module):
-    """6-layer Bidirectional RoPE Reader with self-conditioned L2 & L4 InterCTC."""
-
     def __init__(
         self,
         d_model: int = 512,
@@ -186,7 +199,7 @@ class BidirectionalRoPEReader(nn.Module):
         n_layers: int = 6,
         d_ff: int = 2048,
         bottleneck_hidden: int = 1024,
-        vocab_size: int = 3072,
+        vocab_size: int = 4096,
         dropout: float = 0.0,
     ):
         super().__init__()
@@ -307,22 +320,23 @@ def _build_sinusoidal_pos_emb(max_seq_len: int, d_model: int) -> torch.Tensor:
 
 
 class CausalClusterDecoder(nn.Module):
-    """3-Layer Causal Transformer Decoder over 3,072 Khmer orthographic clusters."""
-
     def __init__(
         self,
-        vocab_size: int = 3072,
+        vocab_size: int = 4096,
         d_model: int = 512,
         n_heads: int = 8,
         n_layers: int = 3,
         d_ff: int = 2048,
         dropout: float = 0.0,
         max_seq_len: int = 512,
+        pad_id: int = 4095,
     ):
         super().__init__()
-        self.max_seq_len = max_seq_len
+        self.vocab_size = int(vocab_size)
+        self.max_seq_len = int(max_seq_len)
+        self.pad_id = int(pad_id)
         self.emb_scale = math.sqrt(d_model)
-        self.embed_tokens = nn.Embedding(vocab_size, d_model, padding_idx=PAD_ID)
+        self.embed_tokens = nn.Embedding(vocab_size, d_model, padding_idx=self.pad_id)
         self.register_buffer("pos_embed", _build_sinusoidal_pos_emb(max_seq_len, d_model), persistent=False)
         self.emb_drop = nn.Dropout(dropout)
         self.layers = nn.ModuleList(
@@ -348,6 +362,8 @@ class KramaKhmerASR(nn.Module):
 
     def __init__(self, cfg: dict):
         super().__init__()
+        self.config = cfg
+        self.special_tokens = _resolve_special_tokens(cfg)
         audio_cfg = Gemma4AudioConfig(**cfg["audio_tower_config"])
         self.audio_tower = Gemma4AudioModel(audio_cfg)
         self.embed_audio = Gemma4MultimodalEmbedder(audio_cfg, Gemma4TextConfig(hidden_size=cfg["d_model"]))
@@ -378,6 +394,7 @@ class KramaKhmerASR(nn.Module):
             d_ff=cfg["decoder_ff_dim"],
             dropout=0.0,
             max_seq_len=cfg["max_dec_len"],
+            pad_id=self.special_tokens["pad_id"],
         )
 
     @torch.no_grad()
@@ -417,7 +434,7 @@ def _logsumexp2(a: float, b: float) -> float:
     return m + math.log1p(math.exp(-abs(a - b)))
 
 
-def _greedy_ctc_decode(logits_l6: torch.Tensor, out_lens: torch.Tensor) -> list[list[int]]:
+def _greedy_ctc_decode(logits_l6: torch.Tensor, out_lens: torch.Tensor, blank_id: int, special_ids: frozenset[int]) -> list[list[int]]:
     best = logits_l6.argmax(dim=-1).cpu()
     out: list[list[int]] = []
     for b in range(best.shape[0]):
@@ -429,11 +446,17 @@ def _greedy_ctc_decode(logits_l6: torch.Tensor, out_lens: torch.Tensor) -> list[
         keep = torch.ones_like(seq, dtype=torch.bool)
         if t_len > 1:
             keep[1:] = seq[1:] != seq[:-1]
-        out.append([int(idx) for idx in seq[keep].tolist() if idx >= 5 and idx != BLANK_ID])
+        out.append([int(idx) for idx in seq[keep].tolist() if int(idx) != blank_id and int(idx) not in special_ids])
     return out
 
 
-def _prefix_ctc_beam_search(log_probs_tf: torch.Tensor, beam_size: int = 5, top_k: int = 24) -> list[tuple[tuple[int, ...], float]]:
+def _prefix_ctc_beam_search(
+    log_probs_tf: torch.Tensor,
+    blank_id: int,
+    special_ids: frozenset[int],
+    beam_size: int = 5,
+    top_k: int = 24,
+) -> list[tuple[tuple[int, ...], float]]:
     t_len, vocab_size = log_probs_tf.shape
     if t_len <= 0:
         return [((), 0.0)]
@@ -442,9 +465,13 @@ def _prefix_ctc_beam_search(log_probs_tf: torch.Tensor, beam_size: int = 5, top_
 
     for t in range(t_len):
         lp = log_probs_tf[t]
-        lp_blank = float(lp[BLANK_ID].item())
+        lp_blank = float(lp[blank_id].item())
         top_vals, top_idx = lp.topk(k_cand)
-        top_pairs = [(int(c), float(v)) for v, c in zip(top_vals.tolist(), top_idx.tolist()) if int(c) >= 5]
+        top_pairs = [
+            (int(c), float(v))
+            for v, c in zip(top_vals.tolist(), top_idx.tolist())
+            if int(c) != blank_id and int(c) not in special_ids
+        ]
 
         next_beam: dict[tuple[int, ...], list[float]] = {}
         for prefix, (p_b, p_nb) in beam.items():
@@ -472,50 +499,12 @@ def _prefix_ctc_beam_search(log_probs_tf: torch.Tensor, beam_size: int = 5, top_
     return results or [((), 0.0)]
 
 
-def _decode_tokens(ids: Iterable[int], tokens: list[str]) -> str:
+def _decode_tokens(ids: Iterable[int], tokens: list[str], special_ids: frozenset[int]) -> str:
     n = len(tokens)
-    return "".join(tokens[int(i)] for i in ids if 5 <= int(i) < n)
+    return "".join(tokens[int(i)] for i in ids if 0 <= int(i) < n and int(i) not in special_ids)
 
 
-_KENLM_DECODER_CACHE: dict[tuple[object, ...], object] = {}
-
-
-def _get_kenlm_ctc_decoder(
-    kenlm_path: str,
-    tokens: tuple[str, ...],
-    lm_weight: float,
-    word_score: float,
-    beam_size: int,
-    nbest: int,
-):
-    key = (kenlm_path, tokens, float(lm_weight), float(word_score), int(beam_size), int(nbest))
-    cached = _KENLM_DECODER_CACHE.get(key)
-    if cached is not None:
-        return cached
-    try:
-        from torchaudio.models.decoder import ctc_decoder
-    except Exception as exc:
-        raise RuntimeError(
-            "kenlm_path decoding requires torchaudio + flashlight-text + kenlm "
-            "(install on Linux via `pip install flashlight-text kenlm`)."
-        ) from exc
-
-    dec = ctc_decoder(
-        lexicon=None,
-        tokens=list(tokens),
-        lm=kenlm_path,
-        nbest=max(1, int(nbest)),
-        beam_size=max(1, int(beam_size)),
-        lm_weight=float(lm_weight),
-        word_score=float(word_score),
-        blank_token=tokens[BLANK_ID],
-        sil_token=tokens[PAD_ID],
-        unk_word=tokens[UNK_ID],
-    )
-    _KENLM_DECODER_CACHE[key] = dec
-    return dec
-
-
+@torch.no_grad()
 def _rescore_candidates_with_decoder(
     model: KramaKhmerASR,
     cands: list[tuple[tuple[int, ...], float]],
@@ -525,25 +514,32 @@ def _rescore_candidates_with_decoder(
     dec_weight: float,
     length_bonus: float,
 ) -> tuple[int, ...]:
+    st = model.special_tokens
+    bos_id, eos_id, pad_id = st["bos_id"], st["eos_id"], st["pad_id"]
+    forbidden = {st["blank_id"], st["unk_id"], pad_id} - {eos_id}
+
     device = hidden_l6_1d.device
     k_beams = len(cands)
     max_seq = model.decoder.max_seq_len
     trimmed = [list(seq)[: max(0, max_seq - 1)] for seq, _ in cands]
     max_len = max((len(s) + 1 for s in trimmed), default=1)
-    dec_in = torch.full((k_beams, max_len), PAD_ID, dtype=torch.long, device=device)
-    dec_tgt = torch.full((k_beams, max_len), PAD_ID, dtype=torch.long, device=device)
+    dec_in = torch.full((k_beams, max_len), pad_id, dtype=torch.long, device=device)
+    dec_tgt = torch.full((k_beams, max_len), pad_id, dtype=torch.long, device=device)
     seq_lens = []
     for k, seq in enumerate(trimmed):
-        in_row = [BOS_ID] + seq
-        tgt_row = seq + [EOS_ID]
+        in_row = [bos_id] + seq
+        tgt_row = seq + [eos_id]
         seq_lens.append(len(in_row))
         dec_in[k, : len(in_row)] = torch.tensor(in_row, dtype=torch.long, device=device)
         dec_tgt[k, : len(tgt_row)] = torch.tensor(tgt_row, dtype=torch.long, device=device)
 
     enc_rep = hidden_l6_1d.unsqueeze(0).expand(k_beams, -1, -1)
     mask_rep = enc_mask_1d.unsqueeze(0).expand(k_beams, -1)
-    dec_logits = model.decoder(dec_in, encoder_out=enc_rep, encoder_mask=mask_rep)
-    dec_lp = F.log_softmax(dec_logits.float(), dim=-1)
+    dec_logits = model.decoder(dec_in, encoder_out=enc_rep, encoder_mask=mask_rep).float()
+    for mid in forbidden:
+        if 0 <= mid < dec_logits.shape[-1]:
+            dec_logits[..., mid] = float("-inf")
+    dec_lp = F.log_softmax(dec_logits, dim=-1)
 
     best_score = -float("inf")
     best_seq = cands[0][0]
@@ -557,11 +553,245 @@ def _rescore_candidates_with_decoder(
     return best_seq
 
 
+@torch.no_grad()
+def _precompute_cross_kv(dec: CausalClusterDecoder, hidden_l6_1d: torch.Tensor) -> list[tuple[torch.Tensor, torch.Tensor]]:
+    enc = hidden_l6_1d.unsqueeze(0)
+    return [
+        (layer.cross_attn._split_heads(layer.cross_attn.k_proj(enc)), layer.cross_attn._split_heads(layer.cross_attn.v_proj(enc)))
+        for layer in dec.layers
+    ]
+
+
+@torch.no_grad()
+def _decoder_step_cached(
+    dec: CausalClusterDecoder,
+    tok_ids: torch.Tensor,
+    step_idx: int,
+    self_kv: list[tuple[torch.Tensor, torch.Tensor]] | None,
+    cross_kv: list[tuple[torch.Tensor, torch.Tensor]],
+) -> tuple[torch.Tensor, list[tuple[torch.Tensor, torch.Tensor]]]:
+    b = tok_ids.shape[0]
+    x = dec.embed_tokens(tok_ids) * dec.emb_scale + dec.pos_embed[:, step_idx : step_idx + 1, :].to(dtype=dec.embed_tokens.weight.dtype)
+    new_self_kv: list[tuple[torch.Tensor, torch.Tensor]] = []
+    for li, layer in enumerate(dec.layers):
+        h = layer.norm1(x)
+        sa = layer.self_attn
+        q = sa._split_heads(sa.q_proj(h))
+        k_new = sa._split_heads(sa.k_proj(h))
+        v_new = sa._split_heads(sa.v_proj(h))
+        if self_kv is not None:
+            k_all = torch.cat([self_kv[li][0], k_new], dim=2)
+            v_all = torch.cat([self_kv[li][1], v_new], dim=2)
+        else:
+            k_all, v_all = k_new, v_new
+        new_self_kv.append((k_all, v_all))
+        probs = F.softmax(torch.matmul(q, k_all.transpose(-2, -1)).float() * sa.scale, dim=-1).to(v_all.dtype)
+        x = x + sa.out_proj(torch.matmul(probs, v_all).transpose(1, 2).contiguous().view(b, 1, sa.d_model))
+
+        h = layer.norm_cross(x)
+        ca = layer.cross_attn
+        q_c = ca._split_heads(ca.q_proj(h))
+        ck, cv = cross_kv[li]
+        probs_c = F.softmax(torch.matmul(q_c, ck.transpose(-2, -1)).float() * ca.scale, dim=-1).to(cv.dtype)
+        x = x + ca.out_proj(torch.matmul(probs_c, cv).transpose(1, 2).contiguous().view(b, 1, ca.d_model))
+        x = x + layer.ffn(layer.norm2(x))
+
+    dev_type = x.device.type if x.device.type in ("cuda", "cpu") else "cpu"
+    normed = dec.final_norm(x).float()
+    with torch.amp.autocast(device_type=dev_type, enabled=False):
+        return dec.lm_head(normed)[:, 0, :], new_self_kv
+
+
+def _ctc_prefix_advance_batch(
+    x: torch.Tensor,
+    r_n_prev: torch.Tensor,
+    r_b_prev: torch.Tensor,
+    last_toks: list[int],
+    chosen_toks: list[int],
+    seq_len_before: int,
+    blank_id: int,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    b = len(chosen_toks)
+    t_len = int(x.shape[0])
+    device = x.device
+    phi = torch.full((b, t_len), _NEG_INF, dtype=torch.float32, device=device)
+    if seq_len_before == 0:
+        phi[:, 0] = 0.0
+        if t_len > 1:
+            phi[:, 1:] = r_b_prev[:, :-1]
+    else:
+        same_mask = torch.tensor([c == l for c, l in zip(chosen_toks, last_toks)], dtype=torch.bool, device=device)
+        both = torch.logaddexp(r_b_prev[:, :-1], r_n_prev[:, :-1])
+        phi[:, 1:] = torch.where(same_mask[:, None], r_b_prev[:, :-1], both)
+
+    tok_t = torch.tensor(chosen_toks, dtype=torch.long, device=device)
+    x_c = x[:, tok_t].transpose(0, 1).contiguous()
+    x_blk = x[:, blank_id]
+
+    r_n_new = torch.full((b, t_len), _NEG_INF, dtype=torch.float32, device=device)
+    r_b_new = torch.full((b, t_len), _NEG_INF, dtype=torch.float32, device=device)
+    if seq_len_before == 0:
+        r_n_new[:, 0] = x_c[:, 0]
+        start_t = 1
+    else:
+        start_t = seq_len_before
+
+    for t in range(start_t, t_len):
+        r_n_new[:, t] = torch.logaddexp(r_n_new[:, t - 1], phi[:, t]) + x_c[:, t]
+        r_b_new[:, t] = torch.logaddexp(r_b_new[:, t - 1], r_n_new[:, t - 1]) + x_blk[t]
+    return r_n_new, r_b_new
+
+
+@torch.no_grad()
+def _watanabe_joint_beam_decode(
+    model: KramaKhmerASR,
+    hidden_l6_1d: torch.Tensor,
+    ctc_log_probs_tf: torch.Tensor,
+    beam_size: int = 8,
+    ctc_weight: float = 0.25,
+    dec_weight: float = 0.75,
+    pre_k: int = 32,
+    max_len: int = 256,
+    length_bonus: float = 0.0,
+) -> tuple[int, ...]:
+    """Step-by-step joint CTC-Attention beam search with KV cache (Watanabe et al. 2017)."""
+    st = model.special_tokens
+    bos_id, eos_id, blank_id = st["bos_id"], st["eos_id"], st["blank_id"]
+    dec = model.decoder
+    device = hidden_l6_1d.device
+    lp_dev = ctc_log_probs_tf.to(device=device, dtype=torch.float32)
+    t_len, vocab_size = int(lp_dev.shape[0]), int(lp_dev.shape[1])
+    if t_len <= 0:
+        return ()
+
+    mask_set = {blank_id, st["unk_id"], st["pad_id"]} - {eos_id}
+    mask_idx = torch.tensor(sorted(m for m in mask_set if 0 <= m < vocab_size), dtype=torch.long, device=device)
+
+    cross_kv = _precompute_cross_kv(dec, hidden_l6_1d)
+    self_kv = None
+    active_seqs: list[list[int]] = [[bos_id]]
+    active_aed: list[float] = [0.0]
+    active_rn = torch.full((1, t_len), _NEG_INF, dtype=torch.float32, device=device)
+    active_rb = torch.cumsum(lp_dev[:, blank_id], dim=0).unsqueeze(0)
+    finished: list[tuple[tuple[int, ...], float]] = []
+
+    k_beam = max(1, int(beam_size))
+    k_pre = min(max(k_beam, int(pre_k)), vocab_size)
+    step_limit = min(int(max_len), t_len, max(1, int(dec.max_seq_len) - 1))
+
+    for step_idx in range(step_limit):
+        if not active_seqs:
+            break
+        tok_in = torch.tensor([[s[-1]] for s in active_seqs], dtype=torch.long, device=device)
+        logits, self_kv = _decoder_step_cached(dec, tok_in, step_idx, self_kv, cross_kv)
+        logits_f = logits.float()
+        if mask_idx.numel() > 0:
+            logits_f[:, mask_idx] = float("-inf")
+        aed_lps = F.log_softmax(logits_f, dim=-1)
+        top_vals, top_ids = aed_lps.topk(k_pre, dim=-1)
+
+        cands: list[tuple[int, int, float, float]] = []
+        for bi in range(len(active_seqs)):
+            cand_toks = top_ids[bi]
+            cand_aed = top_vals[bi]
+            rn_b = active_rn[bi]
+            rb_b = active_rb[bi]
+            base_aed = active_aed[bi]
+            last_tok = active_seqs[bi][-1] if step_idx > 0 else -1
+
+            if step_idx == 0:
+                phi = torch.empty(t_len, dtype=torch.float32, device=device)
+                phi[0] = 0.0
+                if t_len > 1:
+                    phi[1:] = rb_b[:-1]
+                psi_all = torch.logsumexp(phi[:, None] + lp_dev[:, cand_toks], dim=0)
+            else:
+                phi_diff = torch.logaddexp(rb_b[step_idx - 1 : t_len - 1], rn_b[step_idx - 1 : t_len - 1])
+                psi_all = torch.logsumexp(phi_diff[:, None] + lp_dev[step_idx:, cand_toks], dim=0)
+                same_pos = (cand_toks == last_tok).nonzero(as_tuple=False)
+                if same_pos.numel() > 0:
+                    phi_same = rb_b[step_idx - 1 : t_len - 1]
+                    psi_all[same_pos[0, 0]] = torch.logsumexp(phi_same + lp_dev[step_idx:, last_tok], dim=0)
+
+            eos_ctc = float(torch.logaddexp(rn_b[t_len - 1], rb_b[t_len - 1]).item())
+            eos_seen = False
+            for tok, da, psi_c in zip(cand_toks.tolist(), cand_aed.tolist(), psi_all.tolist()):
+                naed = base_aed + da
+                if tok == eos_id:
+                    eos_seen = True
+                    finished.append((tuple(active_seqs[bi][1:]), ctc_weight * eos_ctc + dec_weight * naed + length_bonus * step_idx))
+                elif psi_c > -1e20:
+                    cands.append((bi, tok, ctc_weight * psi_c + dec_weight * naed + length_bonus * (step_idx + 1), naed))
+
+            if not eos_seen:
+                da_eos = float(aed_lps[bi, eos_id].item())
+                if math.isfinite(da_eos):
+                    finished.append((tuple(active_seqs[bi][1:]), ctc_weight * eos_ctc + dec_weight * (base_aed + da_eos) + length_bonus * step_idx))
+
+        if not cands:
+            break
+        cands.sort(key=lambda x: x[2], reverse=True)
+        chosen = cands[:k_beam]
+
+        if len(finished) >= k_beam and length_bonus <= 0.0:
+            finished.sort(key=lambda x: x[1], reverse=True)
+            if chosen[0][2] < finished[k_beam - 1][1]:
+                break
+
+        parent_idx = torch.tensor([c[0] for c in chosen], dtype=torch.long, device=device)
+        self_kv = [(k.index_select(0, parent_idx), v.index_select(0, parent_idx)) for k, v in self_kv]
+        parent_last = [active_seqs[c[0]][-1] if step_idx > 0 else -1 for c in chosen]
+        chosen_toks = [c[1] for c in chosen]
+        active_rn, active_rb = _ctc_prefix_advance_batch(
+            lp_dev, active_rn.index_select(0, parent_idx), active_rb.index_select(0, parent_idx),
+            parent_last, chosen_toks, step_idx, blank_id=blank_id,
+        )
+        active_seqs = [active_seqs[c[0]] + [c[1]] for c in chosen]
+        active_aed = [c[3] for c in chosen]
+
+    if not finished:
+        for bi, seq in enumerate(active_seqs):
+            eos_ctc = float(torch.logaddexp(active_rn[bi, -1], active_rb[bi, -1]).item())
+            finished.append((tuple(seq[1:]), ctc_weight * eos_ctc + dec_weight * active_aed[bi] + length_bonus * (len(seq) - 1)))
+
+    finished.sort(key=lambda x: x[1], reverse=True)
+    return finished[0][0] if finished else ()
+
+
+def _split_long_audio(wav: np.ndarray, chunk_seconds: float, sr: int = SAMPLE_RATE) -> list[np.ndarray]:
+    max_samples = max(sr, int(chunk_seconds * sr))
+    if len(wav) <= max_samples:
+        return [wav]
+    min_cut = int(max_samples * 0.72)
+    win = max(1, sr // 10)
+    step = max(1, win // 2)
+    parts: list[np.ndarray] = []
+    start = 0
+    while len(wav) - start > max_samples:
+        lo = start + min_cut
+        hi = start + max_samples - win
+        if hi <= lo:
+            cut = start + max_samples
+        else:
+            starts = np.arange(lo, hi + 1, step)
+            energies = [float(np.dot(wav[a : a + win], wav[a : a + win])) for a in starts]
+            cut = int(starts[int(np.argmin(energies))] + win // 2)
+        parts.append(wav[start:cut])
+        start = cut
+    if start < len(wav):
+        tail = wav[start:]
+        if len(tail) > sr // 20 or not parts:
+            parts.append(tail)
+        else:
+            parts[-1] = np.concatenate([parts[-1], tail])
+    return parts
+
+
 def load_model(
     repo_or_dir: str | Path = "Nukthean/krama-asr-khmer",
     device: str | None = None,
 ) -> tuple[KramaKhmerASR, list[str]]:
-    """Load KramaKhmerASR model and cluster vocabulary from Hugging Face or local dir."""
+    """Load KramaKhmerASR model and vocabulary from Hugging Face or a local folder."""
     local_dir = Path(repo_or_dir)
     if not local_dir.is_dir():
         local_dir = Path(snapshot_download(repo_id=str(repo_or_dir)))
@@ -588,18 +818,26 @@ def transcribe(
     tokens: list[str],
     audio: Union[str, Path, np.ndarray, torch.Tensor],
     sr: Optional[int] = None,
-    use_decoder: bool = False,
-    beam_size: int = 5,
-    ctc_weight: float = 0.40,
-    dec_weight: float = 0.60,
+    mode: str = "joint",
+    use_decoder: Optional[bool] = None,
+    beam_size: Optional[int] = None,
+    ctc_weight: Optional[float] = None,
+    dec_weight: Optional[float] = None,
     chunk_seconds: float = 25.0,
     length_bonus: float = 0.0,
-    kenlm_path: str | Path | None = None,
-    lm_weight: float = 0.5,
-    word_score: float = 0.0,
-    nbest_rescore: int = 10,
 ) -> str:
-    """Transcribe audio file or 1D waveform to Khmer text."""
+    """Transcribe an audio file or 1D waveform to Khmer text.
+
+    Modes:
+      - ``"joint"`` (default): Step-by-step joint CTC + 3L decoder beam search (best accuracy).
+      - ``"beam5"``: Fast CTC beam-5 + 3L decoder rescoring.
+      - ``"greedy"``: Fastest CTC greedy decoding.
+    """
+    if use_decoder is not None:
+        mode = "beam5" if use_decoder else "greedy"
+    if mode not in ("joint", "beam5", "greedy"):
+        raise ValueError(f"Unsupported mode {mode!r}; expected 'joint', 'beam5', or 'greedy'.")
+
     if isinstance(audio, (str, Path)):
         wav_np, file_sr = sf.read(str(audio), dtype="float32", always_2d=True)
         wav_np = wav_np.mean(axis=1)
@@ -615,70 +853,76 @@ def transcribe(
             wav_np = wav_np.mean(axis=1)
         src_sr = sr or SAMPLE_RATE
 
-    if src_sr != SAMPLE_RATE:
+    if src_sr != SAMPLE_RATE and wav_np.size > 0:
         wav_np = soxr.resample(wav_np, src_sr, SAMPLE_RATE).astype(np.float32)
-
     if wav_np.size == 0:
         return ""
 
-    kenlm_decoder = (
-        _get_kenlm_ctc_decoder(
-            str(kenlm_path),
-            tuple(tokens),
-            lm_weight=lm_weight,
-            word_score=word_score,
-            beam_size=beam_size,
-            nbest=nbest_rescore,
-        )
-        if use_decoder and kenlm_path is not None
-        else None
-    )
-
-    chunk_samples = max(SAMPLE_RATE, int(chunk_seconds * SAMPLE_RATE))
-    chunks = [wav_np[i : i + chunk_samples] for i in range(0, len(wav_np), chunk_samples)]
+    st = model.special_tokens
+    blank_id, special_ids = st["blank_id"], st["special_ids"]
     device = next(model.parameters()).device
 
     out_parts: list[str] = []
-    for chunk in chunks:
+    for chunk in _split_long_audio(wav_np, chunk_seconds=chunk_seconds, sr=SAMPLE_RATE):
         wav_t = torch.from_numpy(chunk).unsqueeze(0).to(device)
         wav_lens = torch.tensor([len(chunk)], dtype=torch.long, device=device)
         logits_l6, hidden_l6, enc_mask, out_lens = model.encode(wav_t, wav_lens)
-
-        if not use_decoder:
-            ids = _greedy_ctc_decode(logits_l6, out_lens)[0]
-            out_parts.append(_decode_tokens(ids, tokens))
-            continue
-
         t_len = int(out_lens[0].item())
         if t_len <= 0:
             continue
-        log_probs = F.softmax(logits_l6[0, :t_len].float(), dim=-1).clamp(min=1e-12).log().cpu()
-        if kenlm_decoder is not None:
-            hypos = kenlm_decoder(log_probs.unsqueeze(0).contiguous().float(), torch.tensor([t_len], dtype=torch.int32))[0]
-            seen: dict[tuple[int, ...], float] = {}
-            for h in hypos:
-                seq = tuple(int(idx) for idx in h.tokens.tolist() if int(idx) >= 5)
-                sc = float(h.score)
-                if seq not in seen or sc > seen[seq]:
-                    seen[seq] = sc
-            cands = sorted(seen.items(), key=lambda kv: kv[1], reverse=True)
-        else:
-            cands = _prefix_ctc_beam_search(log_probs, beam_size=beam_size)
 
-        if not cands:
-            ids = _greedy_ctc_decode(logits_l6, out_lens)[0]
-            out_parts.append(_decode_tokens(ids, tokens))
+        if mode == "greedy":
+            ids = _greedy_ctc_decode(logits_l6, out_lens, blank_id=blank_id, special_ids=special_ids)[0]
+            out_parts.append(_decode_tokens(ids, tokens, special_ids))
             continue
 
+        log_probs = F.log_softmax(logits_l6[0, :t_len].float(), dim=-1)
+        if mode == "joint":
+            seq = _watanabe_joint_beam_decode(
+                model=model,
+                hidden_l6_1d=hidden_l6[0, :t_len],
+                ctc_log_probs_tf=log_probs,
+                beam_size=8 if beam_size is None else int(beam_size),
+                ctc_weight=0.25 if ctc_weight is None else float(ctc_weight),
+                dec_weight=0.75 if dec_weight is None else float(dec_weight),
+                length_bonus=length_bonus,
+            )
+            out_parts.append(_decode_tokens(seq, tokens, special_ids))
+            continue
+
+        cands = _prefix_ctc_beam_search(
+            log_probs.cpu(), blank_id=blank_id, special_ids=special_ids,
+            beam_size=5 if beam_size is None else int(beam_size),
+        )
+        if not cands:
+            ids = _greedy_ctc_decode(logits_l6, out_lens, blank_id=blank_id, special_ids=special_ids)[0]
+            out_parts.append(_decode_tokens(ids, tokens, special_ids))
+            continue
         best_seq = _rescore_candidates_with_decoder(
             model=model,
             cands=cands,
             hidden_l6_1d=hidden_l6[0, :t_len],
             enc_mask_1d=enc_mask[0, :t_len],
-            ctc_weight=ctc_weight,
-            dec_weight=dec_weight,
+            ctc_weight=0.40 if ctc_weight is None else float(ctc_weight),
+            dec_weight=0.60 if dec_weight is None else float(dec_weight),
             length_bonus=length_bonus,
         )
-        out_parts.append(_decode_tokens(best_seq, tokens))
+        out_parts.append(_decode_tokens(best_seq, tokens, special_ids))
 
     return "".join(out_parts)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Transcribe Khmer audio with Krama ASR (PyTorch).")
+    ap.add_argument("audio", type=Path, help="Input audio file path.")
+    ap.add_argument("--model-dir", type=str, default=str(Path(__file__).absolute().parent))
+    ap.add_argument("--mode", choices=("joint", "beam5", "greedy"), default="joint")
+    ap.add_argument("--device", type=str, default=None)
+    args = ap.parse_args()
+
+    model, tokens = load_model(args.model_dir, device=args.device)
+    print(transcribe(model, tokens, args.audio, mode=args.mode))
+
+
+if __name__ == "__main__":
+    main()

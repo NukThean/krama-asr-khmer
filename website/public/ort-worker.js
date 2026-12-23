@@ -1,4 +1,4 @@
-/* Krama ASR — in-browser inference worker.
+/* Krama ASR v3 — in-browser inference worker.
  *
  * Hosts onnxruntime-web (WASM) and runs the INT8 encoder for
  * Nukthean/krama-asr-khmer-onnx entirely client-side.
@@ -6,7 +6,7 @@
  * Pipeline (exact port of krama_onnx.py, greedy path):
  *   wav 16k mono -> quiet-valley chunking (25s) -> log-mel [1,T,128]
  *   -> INT8 encoder (MatMulInteger/DynamicQuantizeLinear in WASM)
- *   -> greedy CTC collapse -> 3,072 Khmer orthographic clusters -> text
+ *   -> greedy CTC collapse -> 4,096 v11 Khmer vocabulary (with native ។ ៗ ? !) -> text
  */
 
 /* eslint-disable no-restricted-globals */
@@ -22,12 +22,12 @@ const N_MELS = 128;
 const PAD_LEFT = FRAME / 2;
 const MEL_FLOOR = 0.001;
 const SR = 16000;
-const BLANK_ID = 0;
-const FIRST_CLUSTER_ID = 5;
 const CHUNK_SECONDS = 25.0;
 
 let session = null;
-let tokens = null;       // 3,072+ cluster strings
+let tokens = null;       // 4,096 v11 token strings
+let blankId = 0;
+let specialSet = new Set([0, 1, 2, 4095]);
 let windowBuf = null;    // Float32Array(320)
 let melBuf = null;       // Float32Array(257*128), row-major [k][m]
 let fftTables = null;
@@ -94,8 +94,7 @@ function computeLogmel(wav) {
   const spec = new Float64Array(N_BINS);
 
   for (let t = 0; t < T; t++) {
-    const off = t * HOP; // frame start inside the left-padded signal
-    // left pad (first frame starts inside the pad zone)
+    const off = t * HOP;
     for (let i = 0; i < FRAME; i++) {
       const idx = off + i;
       const w = windowBuf[i];
@@ -116,7 +115,6 @@ function computeLogmel(wav) {
     }
   }
 
-  // valid-frame mask: frame_end = t*HOP + FRAME < wav_len + PAD_LEFT
   const limit = n + PAD_LEFT;
   for (let t = 0; t < T; t++) {
     if (t * HOP + FRAME < limit) mask[t] = 1;
@@ -183,7 +181,7 @@ function greedyCtc(logits, T, V, encMask) {
       const x = logits[base + v];
       if (x > bestI) { bestI = x; best = v; }
     }
-    if (best !== prev && best >= FIRST_CLUSTER_ID && best !== BLANK_ID) ids.push(best);
+    if (best !== prev && best !== blankId && !specialSet.has(best)) ids.push(best);
     prev = best;
   }
   return ids;
@@ -192,7 +190,7 @@ function greedyCtc(logits, T, V, encMask) {
 function decodeTokens(ids) {
   let out = "";
   const n = tokens.length;
-  for (const i of ids) if (i >= FIRST_CLUSTER_ID && i < n) out += tokens[i];
+  for (const i of ids) if (i >= 0 && i < n && !specialSet.has(i)) out += tokens[i];
   return out;
 }
 
@@ -204,7 +202,6 @@ async function init(modelBuffer) {
     ort.env.wasm.wasmPaths = ORT_WASM_PATHS;
     ort.env.logLevel = "warning";
 
-    // window + mel filters
     const bin = await (await fetch("logmel_params.bin")).arrayBuffer();
     const f32 = new Float32Array(bin);
     windowBuf = f32.subarray(0, FRAME);
@@ -214,6 +211,16 @@ async function init(modelBuffer) {
     const cfg = await (await fetch("config.json")).json();
     const vocab = await (await fetch("vocab.json")).json();
     tokens = vocab.tokens;
+
+    const st = cfg.special_tokens || {};
+    blankId = Number.isInteger(st.blank_id) ? st.blank_id : 0;
+    if (Array.isArray(st.special_ids)) {
+      specialSet = new Set(st.special_ids);
+    } else if (tokens.length === 4096) {
+      specialSet = new Set([0, 1, 2, 4095]);
+    } else {
+      specialSet = new Set([0, 1, 2, 3, 4]);
+    }
 
     session = await ort.InferenceSession.create(modelBuffer, {
       executionProviders: ["wasm"],

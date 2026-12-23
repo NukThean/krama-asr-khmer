@@ -74,7 +74,7 @@ function KramaWebsite() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-slate-900 transition-colors dark:bg-[#070B14] dark:text-slate-100">
+    <div className="min-h-screen bg-[#FAF9F6] text-slate-900 transition-colors dark:bg-[#080D10] dark:text-slate-100">
       <Navbar />
       <main>
         <Hero />

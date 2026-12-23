@@ -28,14 +28,14 @@ export default function Navbar() {
   ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-[#FAF9F6]/85 backdrop-blur-md dark:border-slate-800/80 dark:bg-[#070B14]/85">
+    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-[#FAF9F6]/85 backdrop-blur-md dark:border-slate-800/80 dark:bg-[#080D10]/85">
       <div className="krama-stripe h-1 w-full opacity-85" />
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <a href="#" className="flex items-center gap-2.5 text-slate-900 dark:text-white">
           <KramaMark />
           <div className="flex items-baseline gap-1.5">
             <span className="text-lg font-bold tracking-tight">{t('brand.name')}</span>
-            <span className="rounded-md bg-indigo-50 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300">
+            <span className="rounded-md bg-teal-50 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-teal-800 dark:bg-teal-950/80 dark:text-teal-300">
               {t('brand.subtitle')}
             </span>
           </div>
@@ -46,7 +46,7 @@ export default function Navbar() {
             <a
               key={item.href}
               href={item.href}
-              className="text-sm font-medium text-slate-600 transition-colors hover:text-indigo-700 dark:text-slate-300 dark:hover:text-indigo-400"
+              className="text-sm font-medium text-slate-600 transition-colors hover:text-teal-700 dark:text-slate-300 dark:hover:text-teal-400"
             >
               {item.label}
             </a>
@@ -59,7 +59,7 @@ export default function Navbar() {
             onClick={toggleTheme}
             aria-label={theme === 'dark' ? t('nav.themeToLight') : t('nav.themeToDark')}
             title={theme === 'dark' ? t('nav.themeToLight') : t('nav.themeToDark')}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-xs transition hover:border-indigo-300 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-indigo-500 dark:hover:text-indigo-300"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-xs transition hover:border-teal-300 hover:text-teal-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-teal-500 dark:hover:text-teal-300"
           >
             {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
           </button>
@@ -74,7 +74,7 @@ export default function Navbar() {
               onClick={() => setLang('en')}
               className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
                 lang === 'en'
-                  ? 'bg-slate-900 text-white dark:bg-indigo-600'
+                  ? 'bg-slate-900 text-white dark:bg-teal-600'
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
               }`}
             >
@@ -85,7 +85,7 @@ export default function Navbar() {
               onClick={() => setLang('km')}
               className={`font-khmer rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
                 lang === 'km'
-                  ? 'bg-indigo-700 text-white dark:bg-indigo-600'
+                  ? 'bg-teal-700 text-white dark:bg-teal-600'
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
               }`}
             >
@@ -97,7 +97,7 @@ export default function Navbar() {
             href="https://huggingface.co/Nukthean/krama-asr-khmer"
             target="_blank"
             rel="noreferrer"
-            className="hidden items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:border-indigo-300 hover:text-indigo-700 sm:inline-flex dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-indigo-500 dark:hover:text-indigo-300"
+            className="hidden items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:border-teal-300 hover:text-teal-700 sm:inline-flex dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-teal-500 dark:hover:text-teal-300"
           >
             <Sparkles className="h-3.5 w-3.5 text-amber-500" />
             <span>{t('nav.huggingface')}</span>
@@ -107,7 +107,7 @@ export default function Navbar() {
             href="https://github.com/NukThean/krama-asr-khmer"
             target="_blank"
             rel="noreferrer"
-            className="hidden items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-900 sm:inline-flex dark:bg-slate-800 dark:ring-1 dark:ring-slate-700 dark:hover:bg-indigo-700"
+            className="hidden items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-teal-800 sm:inline-flex dark:bg-slate-800 dark:ring-1 dark:ring-slate-700 dark:hover:bg-teal-700"
           >
             <Github className="h-3.5 w-3.5" />
             <span>{t('nav.github')}</span>
@@ -150,7 +150,7 @@ export default function Navbar() {
                 href="https://github.com/NukThean/krama-asr-khmer"
                 target="_blank"
                 rel="noreferrer"
-                className="flex-1 rounded-lg bg-slate-900 px-3 py-2 text-center text-xs font-semibold text-white dark:bg-indigo-600"
+                className="flex-1 rounded-lg bg-slate-900 px-3 py-2 text-center text-xs font-semibold text-white dark:bg-teal-600"
               >
                 {t('nav.github')}
               </a>

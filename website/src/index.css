@@ -10,10 +10,10 @@
   :root {
     --color-paper: #faf9f6;
     --color-ink: #0f172a;
-    --color-indigo-brand: #312e81;
+    --color-teal-brand: #0f766e;
     --color-crimson-brand: #b91c1c;
-    --color-studio: #0b1020;
-    --color-studio-card: #131a2e;
+    --color-studio: #0b1114;
+    --color-studio-card: #121b20;
   }
 
   html {
@@ -24,7 +24,7 @@
   }
 
   html.dark {
-    background-color: #070b14;
+    background-color: #080d10;
     color: #f1f5f9;
   }
 
@@ -53,22 +53,22 @@ html[lang='km'] .tracking-tight {
 
 .krama-grid-bg {
   background-image:
-    linear-gradient(to right, rgba(49, 46, 129, 0.045) 1px, transparent 1px),
+    linear-gradient(to right, rgba(15, 118, 110, 0.055) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(185, 28, 28, 0.035) 1px, transparent 1px);
   background-size: 28px 28px;
 }
 
 html.dark .krama-grid-bg {
   background-image:
-    linear-gradient(to right, rgba(99, 102, 241, 0.08) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(220, 38, 38, 0.05) 1px, transparent 1px);
+    linear-gradient(to right, rgba(45, 212, 191, 0.075) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(220, 38, 38, 0.045) 1px, transparent 1px);
 }
 
 .krama-stripe {
   background: repeating-linear-gradient(
     90deg,
-    #312e81 0px,
-    #312e81 12px,
+    #0f766e 0px,
+    #0f766e 12px,
     #faf9f6 12px,
     #faf9f6 16px,
     #b91c1c 16px,

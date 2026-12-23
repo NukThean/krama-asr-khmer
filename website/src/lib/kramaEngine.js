@@ -1,6 +1,6 @@
 export const MODEL_URL =
   'https://huggingface.co/Nukthean/krama-asr-khmer-onnx/resolve/main/encoder.int8.onnx';
-export const CACHE_NAME = 'krama-encoder-int8-v1';
+export const CACHE_NAME = 'krama-encoder-int8-v3';
 
 export function resolveAssetUrl(relativePath, baseUrl = './') {
   const cleanRel = relativePath.replace(/^\/+/, '');
@@ -36,6 +36,14 @@ export function createKramaEngine(deps = {}) {
   async function fetchModelBuffer(onProgress) {
     if (cachesApi) {
       try {
+        if (typeof cachesApi.keys === 'function') {
+          const keys = await cachesApi.keys();
+          await Promise.all(
+            keys
+              .filter((k) => k.startsWith('krama-encoder-int8-') && k !== CACHE_NAME)
+              .map((k) => cachesApi.delete(k)),
+          );
+        }
         const cache = await cachesApi.open(CACHE_NAME);
         const hit = await cache.match(MODEL_URL);
         if (hit) {

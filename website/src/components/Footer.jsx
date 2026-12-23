@@ -22,7 +22,7 @@ export default function Footer() {
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
           <div className="rounded-2xl border border-slate-200 bg-[#FAF9F6] p-6 lg:col-span-7 dark:border-slate-800 dark:bg-slate-900/80">
             <div className="flex items-center gap-2 text-slate-900 dark:text-white">
-              <Info className="h-4 w-4 text-indigo-700 dark:text-indigo-400" />
+              <Info className="h-4 w-4 text-teal-700 dark:text-teal-400" />
               <h3 className="text-sm font-bold">{t('footer.scopeTitle')}</h3>
             </div>
             <ul className="mt-3 space-y-2 text-xs text-slate-600 sm:text-sm dark:text-slate-300">
@@ -44,7 +44,7 @@ export default function Footer() {
                     href={link.href}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 transition hover:text-indigo-700 dark:text-slate-300 dark:hover:text-indigo-400"
+                    className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 transition hover:text-teal-700 dark:text-slate-300 dark:hover:text-teal-400"
                   >
                     <span>{link.label}</span>
                     <ExternalLink className="h-3.5 w-3.5" />
@@ -54,7 +54,7 @@ export default function Footer() {
             </div>
 
             <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
-              <span className="rounded-md bg-indigo-50 px-2.5 py-1 font-mono text-xs font-semibold text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300">
+              <span className="rounded-md bg-teal-50 px-2.5 py-1 font-mono text-xs font-semibold text-teal-800 dark:bg-teal-950/80 dark:text-teal-300">
                 {t('footer.licenseBadge')}
               </span>
               <span className="text-xs text-slate-500 dark:text-slate-400">

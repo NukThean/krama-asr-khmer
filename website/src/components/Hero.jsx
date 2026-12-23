@@ -38,7 +38,7 @@ function AcousticCanvas({ theme }) {
           amp: 24,
           freq: 0.008,
           speed: 0.022,
-          color: isDark ? 'rgba(129, 140, 248, 0.22)' : 'rgba(79, 70, 229, 0.16)',
+          color: isDark ? 'rgba(45, 212, 191, 0.24)' : 'rgba(15, 118, 110, 0.18)',
           yOff: 0.45,
         },
         {
@@ -104,7 +104,7 @@ export default function Hero() {
     {
       value: t('hero.kpi1Value'),
       label: t('hero.kpi1Label'),
-      accent: 'text-indigo-700 dark:text-indigo-400',
+      accent: 'text-teal-700 dark:text-teal-400',
     },
     {
       value: t('hero.kpi2Value'),
@@ -123,7 +123,7 @@ export default function Hero() {
       <AcousticCanvas theme={theme} />
       <div className="relative mx-auto max-w-6xl px-4 pb-16 pt-14 sm:px-6 sm:pb-24 sm:pt-20">
         <div className="mx-auto max-w-3xl text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-white/90 px-3.5 py-1 text-xs font-semibold text-indigo-800 shadow-xs dark:border-indigo-500/30 dark:bg-slate-900/90 dark:text-indigo-300">
+          <span className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-white/90 px-3.5 py-1 text-xs font-semibold text-teal-800 shadow-xs dark:border-teal-500/30 dark:bg-slate-900/90 dark:text-teal-300">
             <span className="h-2 w-2 rounded-full bg-red-600 dark:bg-red-500" />
             {t('hero.eyebrow')}
           </span>
@@ -134,7 +134,7 @@ export default function Hero() {
             }`}
           >
             {t('hero.titleLine1')}{' '}
-            <span className="bg-gradient-to-r from-indigo-800 via-indigo-600 to-red-700 bg-clip-text text-transparent dark:from-indigo-400 dark:via-indigo-300 dark:to-red-400">
+            <span className="bg-gradient-to-r from-teal-800 via-teal-600 to-red-700 bg-clip-text text-transparent dark:from-teal-400 dark:via-emerald-300 dark:to-amber-300">
               {t('hero.titleLine2')}
             </span>
           </h1>
@@ -146,7 +146,7 @@ export default function Hero() {
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <a
               href="#studio"
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-800 dark:bg-indigo-600 dark:hover:bg-indigo-500"
+              className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
             >
               <Mic className="h-4 w-4" />
               <span>{t('hero.ctaPrimary')}</span>
@@ -155,7 +155,7 @@ export default function Hero() {
 
             <a
               href="#demos"
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 shadow-xs transition hover:border-indigo-300 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-indigo-500 dark:hover:text-indigo-300"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 shadow-xs transition hover:border-teal-300 hover:text-teal-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-teal-500 dark:hover:text-teal-300"
             >
               <Headphones className="h-4 w-4 text-red-600 dark:text-red-400" />
               <span>{t('hero.ctaSecondary')}</span>

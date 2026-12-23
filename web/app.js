@@ -2,12 +2,13 @@
  *
  * Downloads the INT8 ONNX encoder (~350 MB, one-time, cached in the browser),
  * runs onnxruntime-web in a worker, and transcribes mic/uploaded audio to
- * Khmer text with greedy CTC over the 3,072-cluster vocabulary.
+ * Khmer text with greedy CTC over the 4,096 v11 Khmer vocabulary (with native ។ ៗ ? !).
  */
 
 const MODEL_URL =
   "https://huggingface.co/Nukthean/krama-asr-khmer-onnx/resolve/main/encoder.int8.onnx";
-const CACHE_NAME = "krama-encoder-int8-v1";
+const CACHE_NAME = "krama-encoder-int8-v3";
+const OLD_CACHES = ["krama-encoder-int8-v1", "krama-encoder-int8-v2"];
 
 const $ = (id) => document.getElementById(id);
 const micBtn = $("mic"), stateEl = $("state"), meterEl = $("meter"),
@@ -31,6 +32,7 @@ async function isCached() {
 }
 
 async function fetchModelBuffer() {
+  if ("caches" in self) { for (const oc of OLD_CACHES) { try { await caches.delete(oc); } catch (_) {} } }
   if ("caches" in self) {
     try {
       const cache = await caches.open(CACHE_NAME);

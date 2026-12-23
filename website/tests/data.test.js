@@ -34,12 +34,15 @@ describe('website structured data', () => {
     expect(fs.statSync(logoPath).size).toBeGreaterThan(100);
   });
 
-  it('contains exact benchmark records for the 5-domain CPU benchmark', () => {
-    expect(BENCHMARKS.clean5Domain).toHaveLength(6);
-    const macro = BENCHMARKS.clean5Domain.find((r) => r.isSummary);
-    expect(macro).toBeDefined();
-    expect(macro.beam5Cer).toBe(3.33);
-    expect(macro.greedyCer).toBe(3.55);
+  it('contains exact benchmark records for the 4 public evaluation datasets', () => {
+    expect(BENCHMARKS.public4Domain).toHaveLength(4);
+    for (const row of BENCHMARKS.public4Domain) {
+      expect(row.id).not.toContain('slang');
+    }
+    const fleurs = BENCHMARKS.public4Domain.find((r) => r.id === 'fleurs_test');
+    expect(fleurs).toBeDefined();
+    expect(fleurs.jointCer).toBe(5.19);
+    expect(fleurs.greedyCer).toBe(6.53);
   });
 
   it('includes non-empty quickstart code snippets', () => {

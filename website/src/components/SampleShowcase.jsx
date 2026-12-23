@@ -32,7 +32,7 @@ function SampleCard({
   const activeBars = Math.round(progress * bars.length);
 
   return (
-    <article className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-indigo-200 hover:shadow-md sm:p-6 dark:border-slate-800 dark:bg-slate-900/90 dark:hover:border-indigo-500/40">
+    <article className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-teal-200 hover:shadow-md sm:p-6 dark:border-slate-800 dark:bg-slate-900/90 dark:hover:border-teal-500/40">
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
@@ -57,7 +57,7 @@ function SampleCard({
             type="button"
             onClick={() => onTogglePlay(sample)}
             aria-label={isPlaying ? t('samples.pause') : t('samples.play')}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-700 text-white shadow-xs transition hover:bg-indigo-800 dark:bg-indigo-600 dark:hover:bg-indigo-500"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-700 text-white shadow-xs transition hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
           >
             {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}
           </button>
@@ -86,7 +86,7 @@ function SampleCard({
                 style={{ height: `${Math.max(18, h)}%` }}
                 className={`flex-1 rounded-full transition-colors ${
                   idx < activeBars
-                    ? 'bg-indigo-600 dark:bg-indigo-400'
+                    ? 'bg-teal-600 dark:bg-teal-400'
                     : 'bg-slate-300 dark:bg-slate-700'
                 }`}
               />
@@ -99,9 +99,9 @@ function SampleCard({
         </div>
 
         {/* Khmer Transcript */}
-        <div className="mt-4 rounded-xl border border-slate-100 bg-[#FAF9F6] p-4 dark:border-slate-800 dark:bg-[#0B1020]">
+        <div className="mt-4 rounded-xl border border-slate-100 bg-[#FAF9F6] p-4 dark:border-slate-800 dark:bg-[#0B1114]">
           {sample.reference && (
-            <div className="mb-1 text-[11px] font-semibold text-indigo-700 dark:text-indigo-400">
+            <div className="mb-1 text-[11px] font-semibold text-teal-700 dark:text-teal-400">
               {t('samples.modelOutputLabel')}
             </div>
           )}
@@ -127,8 +127,8 @@ function SampleCard({
         </div>
 
         {liveResult && (
-          <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 dark:border-indigo-500/30 dark:bg-indigo-950/50">
-            <div className="flex items-center justify-between text-[11px] font-semibold text-indigo-800 dark:text-indigo-300">
+          <div className="mt-3 rounded-xl border border-teal-200 bg-teal-50/70 p-3.5 dark:border-teal-500/30 dark:bg-teal-950/50">
+            <div className="flex items-center justify-between text-[11px] font-semibold text-teal-800 dark:text-teal-300">
               <span className="inline-flex items-center gap-1">
                 <Sparkles className="h-3 w-3" />
                 {t('samples.liveResultLabel')}
@@ -163,7 +163,7 @@ function SampleCard({
             type="button"
             disabled={isRunningLive}
             onClick={() => onRunSample(sample)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-800 disabled:opacity-60 dark:bg-indigo-600 dark:hover:bg-indigo-500"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60 dark:bg-teal-600 dark:hover:bg-teal-500"
           >
             <Cpu className="h-3.5 w-3.5" />
             <span>{isRunningLive ? t('samples.runningLiveBtn') : t('samples.runLiveBtn')}</span>
@@ -246,7 +246,7 @@ export default function SampleShowcase({ modelReady, runningSampleId, liveResult
   return (
     <section id="demos" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
       <div className="max-w-2xl">
-        <span className="font-mono text-xs font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">
+        <span className="font-mono text-xs font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-400">
           {t('samples.eyebrow')}
         </span>
         <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white">

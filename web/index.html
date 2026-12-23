@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Krama Khmer ASR — Speech-to-Text, 100% in your browser</title>
+<title>Krama Khmer ASR v3 — Speech-to-Text, 100% in your browser</title>
 <style>
   :root {
     --bg: #0b0f14; --panel: #141a22; --panel2: #1b232d; --line: #263241;
@@ -105,7 +105,7 @@
 </head>
 <body>
 <header>
-  <h1>🎙️ Krama Khmer ASR <span>· Speech-to-Text — 100% in your browser</span></h1>
+  <h1>🎙️ Krama Khmer ASR v3 <span>· Speech-to-Text — 100% in your browser</span></h1>
   <span class="pill" id="p-model">model: not loaded</span>
 </header>
 
@@ -115,15 +115,14 @@
   </div>
 
   <p class="lead">
-    <b>ភាសាខ្មែរ Speech-to-Text</b> — open-source (Apache 2.0), fine-tuned from
-    <b>Google EmbeddingGemma-2</b> on ~1,568 hours of Khmer audio. This demo runs the full
-    INT8 model <b>inside your browser</b> with onnxruntime-web — no server, and
-    <b>your audio never leaves your device</b>.
+    <b>ភាសាខ្មែរ Speech-to-Text (v3)</b> — open-source (Apache 2.0), trained on ~1,744 hours of
+    Khmer speech. Runs the INT8 model <b>inside your browser</b> with onnxruntime-web — no server,
+    and <b>your audio never leaves your device</b>.
   </p>
 
   <div class="card" id="loadbox">
     <div class="loadrow">
-      <button class="primary" id="load">Load model (~350&nbsp;MB)</button>
+      <button class="primary" id="load">Load model (~340&nbsp;MB)</button>
       <div class="meter"><i id="bar-fill"></i></div>
     </div>
     <div class="bartext" id="bar-text">One-time download, then cached in your browser (instant on return visits).</div>
@@ -156,24 +155,23 @@
   </div>
 
   <div class="notes">
-    <h2>Known limitations (honest ones)</h2>
+    <h2>Notes</h2>
     <ul>
-      <li>Output is space-free Khmer script — no automatic word segmentation or punctuation yet.</li>
-      <li>Heavy background noise or heavy Khmer–English code-switching can still trip it up.</li>
-      <li>Greedy CTC decoding in this demo (3.55% macro CER on the clean 975-clip benchmark; Beam-5 is in the Python/ONNX releases).</li>
-      <li>First transcription after page load is a bit slower (WASM warm-up). Long audio is auto-chunked at 25&nbsp;s.</li>
-      <li>Desktop Chrome/Edge recommended; on mobile, give the one-time 350&nbsp;MB download a Wi-Fi connection.</li>
+      <li>Emits space-free Khmer script with basic punctuation (<code>។ ៗ ? !</code>); cannot emit English/Latin characters.</li>
+      <li>This browser demo uses fast greedy CTC decoding; full <b>joint CTC + 3-layer decoder</b> decoding (<b>5.19%</b> unseen FLEURS CER) is available in the Python &amp; ONNX releases.</li>
+      <li>First transcription after load is slightly slower (WASM warm-up). Long audio is auto-chunked at 25&nbsp;s.</li>
+      <li>Desktop Chrome/Edge recommended; on mobile, use Wi-Fi for the one-time ~340&nbsp;MB download.</li>
     </ul>
     <h2>Links</h2>
     <ul>
-      <li>ONNX INT8 package (zero-PyTorch): <a href="https://huggingface.co/Nukthean/krama-asr-khmer-onnx">Nukthean/krama-asr-khmer-onnx</a></li>
-      <li>PyTorch weights: <a href="https://huggingface.co/Nukthean/krama-asr-khmer">Nukthean/krama-asr-khmer</a></li>
+      <li>PyTorch release: <a href="https://huggingface.co/Nukthean/krama-asr-khmer">Nukthean/krama-asr-khmer</a></li>
+      <li>ONNX INT8 release (zero-PyTorch): <a href="https://huggingface.co/Nukthean/krama-asr-khmer-onnx">Nukthean/krama-asr-khmer-onnx</a></li>
+      <li>GitHub: <a href="https://github.com/NukThean/krama-asr-khmer">NukThean/krama-asr-khmer</a></li>
     </ul>
-    <p>Did it mishear you? Post in the <b>Community</b> tab: what you said vs. what it wrote (plus your region/accent if you like). Real mistakes from real speakers are the best training data for v3. បើវាអានមិនត្រូវ សូម comment ប្រាប់អ្វីដែលអ្នកនិយាយ និងអ្វីដែលវាសរសេរ — យើងយកទៅបណ្តុះបណ្តាល v3។</p>
   </div>
 
   <footer>
-    Benchmark (normalized Khmer CER): 2.69% unseen iAny speakers · 3.20% DDD test · 6.32% FLEURS test (Beam-5, Python release).
+    Krama ASR v3 (joint mode): 2.76% DDD · 4.02% NXKMER · 5.19% unseen FLEURS · 2.51% unseen iAny.
   </footer>
 </main>
 

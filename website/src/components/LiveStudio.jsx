@@ -260,12 +260,12 @@ export default function LiveStudio({
 
   return (
     <section id="studio" className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
-      <div className="overflow-hidden rounded-3xl border border-slate-800 bg-[#0B1020] text-slate-100 shadow-2xl dark:border-indigo-500/30 dark:shadow-[0_0_50px_-12px_rgba(79,70,229,0.28)]">
+      <div className="overflow-hidden rounded-3xl border border-slate-800 bg-[#0B1114] text-slate-100 shadow-2xl dark:border-teal-500/30 dark:shadow-[0_0_50px_-12px_rgba(20,184,166,0.22)]">
         {/* Top Header */}
         <div className="border-b border-slate-800/90 px-6 py-6 sm:px-8 sm:py-7">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="max-w-2xl">
-              <span className="font-mono text-xs font-semibold uppercase tracking-wider text-indigo-400">
+              <span className="font-mono text-xs font-semibold uppercase tracking-wider text-teal-400">
                 {t('studio.eyebrow')}
               </span>
               <h2 className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">
@@ -281,7 +281,7 @@ export default function LiveStudio({
           </div>
 
           {/* Model Loader Bar */}
-          <div className="mt-6 rounded-2xl border border-slate-800 bg-[#131A2E] p-4 sm:p-5">
+          <div className="mt-6 rounded-2xl border border-slate-800 bg-[#121B20] p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <span
@@ -319,7 +319,7 @@ export default function LiveStudio({
                 className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold transition sm:text-sm ${
                   modelStatus === 'ready'
                     ? 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
-                    : 'bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-60'
+                    : 'bg-teal-600 text-white hover:bg-teal-500 disabled:opacity-60'
                 }`}
               >
                 {modelStatus === 'ready' ? (
@@ -335,7 +335,7 @@ export default function LiveStudio({
               <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-800">
                 <div
                   style={{ width: `${Math.max(4, progress.percent)}%` }}
-                  className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-red-500 transition-all duration-150"
+                  className="h-full rounded-full bg-gradient-to-r from-teal-500 to-amber-500 transition-all duration-150"
                 />
               </div>
             )}
@@ -347,7 +347,7 @@ export default function LiveStudio({
           {/* Left: Mic & File Upload */}
           <div className="flex flex-col gap-5 lg:col-span-5">
             {/* Mic Box */}
-            <div className="rounded-2xl border border-slate-800 bg-[#131A2E] p-5">
+            <div className="rounded-2xl border border-slate-800 bg-[#121B20] p-5">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-white">{t('studio.micTitle')}</h3>
                 {recording && (
@@ -409,11 +409,11 @@ export default function LiveStudio({
               }}
               className={`rounded-2xl border-2 border-dashed p-5 text-center transition ${
                 dragOver
-                  ? 'border-indigo-400 bg-indigo-500/15'
-                  : 'border-slate-700 bg-[#131A2E]/70 hover:border-slate-600'
+                  ? 'border-teal-400 bg-teal-500/15'
+                  : 'border-slate-700 bg-[#121B20]/70 hover:border-slate-600'
               }`}
             >
-              <Upload className="mx-auto h-6 w-6 text-indigo-400" />
+              <Upload className="mx-auto h-6 w-6 text-teal-400" />
               <div className="mt-2 text-sm font-semibold text-white">
                 {dragOver ? t('studio.dropActive') : t('studio.uploadTitle')}
               </div>
@@ -434,7 +434,7 @@ export default function LiveStudio({
                 type="button"
                 disabled={!isReady || transcribing || recording}
                 onClick={() => fileInputRef.current?.click()}
-                className="mt-4 inline-flex items-center gap-2 rounded-xl border border-slate-600 bg-slate-800 px-4 py-2 text-xs font-semibold text-white transition hover:border-indigo-400 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="mt-4 inline-flex items-center gap-2 rounded-xl border border-slate-600 bg-slate-800 px-4 py-2 text-xs font-semibold text-white transition hover:border-teal-400 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {t('studio.uploadBtn')}
               </button>
@@ -442,7 +442,7 @@ export default function LiveStudio({
           </div>
 
           {/* Right: Output Card */}
-          <div className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-[#131A2E] p-5 sm:p-6 lg:col-span-7">
+          <div className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-[#121B20] p-5 sm:p-6 lg:col-span-7">
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold text-slate-200">{t('studio.outputTitle')}</h3>
@@ -466,7 +466,7 @@ export default function LiveStudio({
                 </div>
               )}
 
-              <div className="mt-4 min-h-[160px] rounded-xl border border-slate-800 bg-[#0B1020] p-4 sm:p-5">
+              <div className="mt-4 min-h-[160px] rounded-xl border border-slate-800 bg-[#0B1114] p-4 sm:p-5">
                 {outputText ? (
                   <p className="font-khmer select-all text-xl font-medium text-white sm:text-2xl">
                     {outputText}
@@ -498,7 +498,7 @@ export default function LiveStudio({
                   type="button"
                   disabled={!outputText}
                   onClick={handleCopy}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-40"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-teal-500 disabled:opacity-40"
                 >
                   {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                   <span>{copied ? t('studio.copiedBtn') : t('studio.copyBtn')}</span>
